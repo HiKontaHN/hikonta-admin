@@ -2,6 +2,8 @@
 import { NextRequest } from "next/server";
 import { sql } from "@/lib/db";
 import { verifyAdmin, createErrorResponse, isAuthSuccess } from "@/lib/auth";
+import { sendMail } from "@/lib/mailer";
+import { partnerActivatedTemplate } from "@/lib/email-templates";
 
 type Params = { params: Promise<{ id: string }> };
 
@@ -91,6 +93,13 @@ export async function PATCH(request: NextRequest, { params }: Params) {
       }
     }
 
+    // Estado previo — para saber si esto es una activación de verdad
+    // (FALSE → TRUE) y no, por ejemplo, un simple guardado de nombre con
+    // is_active ya en TRUE (COALESCE de abajo lo dejaría igual, no hay que
+    // volver a mandar el correo cada vez que se edita algo).
+    const [before] = await sql`SELECT is_active FROM partners WHERE id = ${id}`;
+    if (!before) return createErrorResponse("Partner no encontrado", 404);
+
     const [partner] = await sql`
       UPDATE partners SET
         name         = COALESCE(${name?.trim() ?? null}, name),
@@ -101,9 +110,24 @@ export async function PATCH(request: NextRequest, { params }: Params) {
         user_id      = ${userIdUpdate !== undefined ? userIdUpdate : sql`user_id`},
         updated_at   = CURRENT_TIMESTAMP
       WHERE id = ${id}
-      RETURNING id
+      RETURNING id, name, email
     `;
     if (!partner) return createErrorResponse("Partner no encontrado", 404);
+
+    // Correo de activación — best-effort: si falla el envío, el partner
+    // igual quedó activado (eso ya se guardó arriba), solo se loguea.
+    if (is_active === true && !before.is_active) {
+      try {
+        const partnersAppUrl = process.env.NEXT_PUBLIC_PARTNERS_APP_URL ?? "https://partners.hikonta.com";
+        const { subject, html, text } = partnerActivatedTemplate({
+          partnerName: partner.name,
+          loginLink: `${partnersAppUrl}/login`,
+        });
+        await sendMail({ to: partner.email, subject, html, text });
+      } catch (mailError) {
+        console.error("PATCH /api/admin/partners/[id] — correo de activación:", mailError);
+      }
+    }
 
     return Response.json({ message: "Partner actualizado" });
   } catch (error) {
