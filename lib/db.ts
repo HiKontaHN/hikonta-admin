@@ -4,5 +4,5 @@ import { neon } from "@neondatabase/serverless";
 // MISMA base de datos que yelifin-sistema y hikonta-partners — este proyecto
 // lee/escribe directo sobre users, organizations, subscription_plans,
 // org_subscriptions, plan_features y la tabla nueva `admins`. Ver
-// database/docs/admin-panel-architecture.md en el repo principal.
+// La aplicación usa la misma base compartida de Neon que Yelifin y Partners.
 export const sql = neon(process.env.DATABASE_URL!);

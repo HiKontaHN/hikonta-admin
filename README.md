@@ -5,11 +5,7 @@ límites/features por plan, más un resumen de uso de la base de datos. Proyecto
 app principal (`yelifin-sistema`) y de `hikonta-partners`, pensado para desplegarse en
 `admin.hikonta.com`.
 
-Diseño completo de la migración: `database/docs/admin-panel-architecture.md` en el repo principal
-(`yelifin-sistema`). Migración SQL de esta feature: `database/admin/` en ese mismo repo — **hay
-que ejecutarla ahí antes de usar este proyecto**:
-
-1. `database/admin/01-admin-infrastructure.sql`
+La tabla `admins` vive en la base compartida de Neon y ya fue aplicada en el entorno existente.
 
 ## Por qué es un repo aparte
 
@@ -26,16 +22,10 @@ que ejecutarla ahí antes de usar este proyecto**:
   administrador se vincula a mano en Neon (`INSERT INTO admins (user_id) VALUES (...)`), nunca por
   auto-alta. Ver sección de seguridad más abajo.
 
-## El problema que corrige
+## Identidad administrativa
 
-Hoy, `verifyAdmin()` en `yelifin-sistema` funciona leyendo `subscription.planSlug === 'admin'` —
-un plan de negocio (con precio, límites, billing_interval) usado como bandera de acceso de
-plataforma, y esa fila **no existe en ningún script SQL versionado** del repo principal, se
-insertó a mano en Neon. Este proyecto reemplaza esa fuente de identidad, **solo para este panel**,
-por una tabla dedicada `admins` — mismo patrón que `partners` en `hikonta-partners`. El
-mecanismo viejo (`planSlug === 'admin'`) sigue vivo dentro de `yelifin-sistema` para el bypass de
-feature-gating del producto; no se toca. Detalle completo en
-`database/docs/admin-panel-architecture.md`.
+El acceso se resuelve exclusivamente contra la tabla `admins`, vinculada con `users.user_id`.
+Yelifin Sistema ya no contiene rutas ni privilegios de administrador de plataforma.
 
 ## Stack
 
@@ -73,17 +63,13 @@ FIREBASE_PROJECT_ID=
 FIREBASE_CLIENT_EMAIL=
 FIREBASE_PRIVATE_KEY=
 
-# Opcional — ver "Bypass de autenticación" abajo
-NEXT_PUBLIC_BYPASS_AUTH=false
-NEXT_PUBLIC_BYPASS_ADMIN_ID=1
 ```
 
-## Bypass de autenticación (desarrollo)
+## Autenticación
 
-Mismo patrón que `hikonta-partners`: con `NEXT_PUBLIC_BYPASS_AUTH="true"` en `.env.local`,
-`verifyAdmin()` y `proxy.ts` se saltan Firebase por completo y usan el admin `id=1` (configurable
-con `NEXT_PUBLIC_BYPASS_ADMIN_ID`). **Hay un banner visible en el panel mientras esté prendido** —
-apagarlo (`"false"` o borrar la línea) antes de desplegar a producción.
+Usa el mismo patrón de Yelifin y Partners: el login obtiene un ID token de Firebase una sola vez,
+el servidor lo intercambia por la cookie HTTP-only `hikonta_admin_auth` y el SDK cliente cierra su
+sesión. Las APIs verifican la cookie y la fila activa en `admins`; no existe bypass de desarrollo.
 
 ## Estructura
 
@@ -126,8 +112,10 @@ proxy.ts                       middleware (convención Next 16) — protege todo
   tiene que corresponder a un usuario existente de HiKonta, nunca crea una cuenta nueva. El primer
   administrador de un ambiente nuevo sí se agrega a mano en Neon
   (`INSERT INTO admins (user_id) VALUES (<id>)`), porque hace falta uno para poder entrar y usar la UI.
+- La sesión vive en una cookie HTTP-only, `Secure` en producción y `SameSite=Lax`; los tokens de
+  Firebase no se guardan ni se adjuntan desde JavaScript.
 - Pendiente evaluar: 2FA o allowlist de IP antes de desplegar a producción (ver
-  `database/docs/admin-panel-architecture.md` en el repo principal, sección "Pendiente").
+  la planificación de seguridad del despliegue).
 
 ## Deploy (pendiente de hacer)
 
@@ -135,14 +123,12 @@ proxy.ts                       middleware (convención Next 16) — protege todo
 2. Dominio: `admin.hikonta.com` (agregar CNAME en el DNS de `hikonta.com`).
 3. Env vars en Vercel: las mismas de `.env.local` (Settings → Environment Variables).
 
-`database/admin/01-admin-infrastructure.sql` ya corrió en Neon — el sembrado encontró un admin
-(ver `documentation/progress.md`, sección 7).
+La infraestructura de `admins` ya existe en Neon y tiene al menos un administrador activo.
 
 ## Pendiente
 
 - Deploy en Vercel + dominio `admin.hikonta.com`.
 - Evaluar 2FA o allowlist de IP antes de producción.
-- Decidir si se apaga `/admin` en `yelifin-sistema` una vez validado esto en producción real.
 
 ## No migrado (no existía en las páginas originales de `yelifin-sistema`)
 

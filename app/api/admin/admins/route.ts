@@ -1,6 +1,6 @@
 // app/api/admin/admins/route.ts
 // Gestión de la propia tabla `admins` — quién tiene acceso a este panel.
-// Antes era INSERT/UPDATE manual en Neon (ver database/admin/01-admin-infrastructure.sql
+// El primer administrador se crea manualmente en Neon;
 // en yelifin-sistema); esto le da una UI. No existía en yelifin-sistema porque
 // ese repo nunca tuvo esta tabla — es exclusivo de hikonta-admin.
 import { NextRequest } from "next/server";

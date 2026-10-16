@@ -24,7 +24,7 @@ const NAV_LABELS: Record<string, string> = {
 };
 
 export default function AdminLayout({ children }: { children: React.ReactNode }) {
-  const { me, loading, denied, bypassing, signOut } = useAuth();
+  const { me, loading, denied, signOut } = useAuth();
   const pathname = usePathname();
   const router = useRouter();
 
@@ -90,13 +90,6 @@ export default function AdminLayout({ children }: { children: React.ReactNode })
             </Button>
           </div>
         </header>
-
-        {bypassing && (
-          <div className="bg-warning px-4 py-2 text-center text-xs font-semibold text-warning-foreground">
-            ⚠️ NEXT_PUBLIC_BYPASS_AUTH está activo — nadie está autenticando de verdad. Apagarlo
-            antes de desplegar.
-          </div>
-        )}
 
         <main className="h-full flex-1 overflow-auto p-4 pb-0 lg:p-6">{children}</main>
       </SidebarInset>

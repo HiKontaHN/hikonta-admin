@@ -5,18 +5,13 @@ import useSWR from "swr";
 import { useState } from "react";
 import { useAuth } from "@/hooks/use-auth";
 
-// A diferencia de la versión original en yelifin-sistema (que llama
-// `firebaseUser?.getIdToken()` en cada request), acá se reutiliza el
-// `token` ya cacheado por useAuth() — mismo patrón que hikonta-partners.
-// Esto también hace que el modo bypass funcione (no hay firebaseUser real
-// en bypass, pero sí un `token` fijo que el servidor ignora).
+// La cookie de sesión HTTP-only viaja automáticamente con cada request;
+// el cliente nunca necesita leer ni adjuntar un token de Firebase.
 function useAuthFetch() {
-  const { token } = useAuth();
   return async (url: string, options: RequestInit = {}) => {
-    if (!token) throw new Error("No autenticado");
     const res = await fetch(url, {
       ...options,
-      headers: { "Content-Type": "application/json", Authorization: `Bearer ${token}`, ...options.headers },
+      headers: { "Content-Type": "application/json", ...options.headers },
     });
     if (!res.ok) {
       const err = await res.json().catch(() => ({}));
@@ -187,10 +182,10 @@ export type AdminStats = {
 // ── Hooks ─────────────────────────────────────────────────────────────
 
 export function useAdminStats() {
-  const { token } = useAuth();
+  const { serverSession } = useAuth();
   const authFetch = useAuthFetch();
   const { data, isLoading, error, mutate } = useSWR(
-    token ? "/api/admin/stats" : null,
+    serverSession ? "/api/admin/stats" : null,
     (u: string) => authFetch(u),
     { revalidateOnFocus: false, dedupingInterval: 30_000 }
   );
@@ -205,10 +200,10 @@ export function useAdminStats() {
 }
 
 export function useAdminUsers(params: { search?: string; status?: string; page?: number } = {}) {
-  const { token } = useAuth();
+  const { serverSession } = useAuth();
   const authFetch = useAuthFetch();
   const { search = "", status = "all", page = 1 } = params;
-  const key = token
+  const key = serverSession
     ? `/api/admin/users?search=${encodeURIComponent(search)}&status=${status}&page=${page}`
     : null;
 
@@ -228,10 +223,10 @@ export function useAdminUsers(params: { search?: string; status?: string; page?:
 }
 
 export function useAdminUser(id: number | null) {
-  const { token } = useAuth();
+  const { serverSession } = useAuth();
   const authFetch = useAuthFetch();
   const { data, isLoading, error, mutate } = useSWR(
-    token && id ? `/api/admin/users/${id}` : null,
+    serverSession && id ? `/api/admin/users/${id}` : null,
     (u: string) => authFetch(u),
     { revalidateOnFocus: false }
   );
@@ -250,10 +245,10 @@ export function useAdminUser(id: number | null) {
 }
 
 export function useAdminStorage() {
-  const { token } = useAuth();
+  const { serverSession } = useAuth();
   const authFetch = useAuthFetch();
   const { data, isLoading, error, mutate } = useSWR(
-    token ? "/api/admin/storage" : null,
+    serverSession ? "/api/admin/storage" : null,
     (u: string) => authFetch(u),
     { revalidateOnFocus: false, dedupingInterval: 60_000 }
   );
@@ -266,10 +261,10 @@ export function useAdminStorage() {
 }
 
 export function useAdminPlans() {
-  const { token } = useAuth();
+  const { serverSession } = useAuth();
   const authFetch = useAuthFetch();
   const { data, isLoading, error, mutate } = useSWR(
-    token ? "/api/admin/plans" : null,
+    serverSession ? "/api/admin/plans" : null,
     (u: string) => authFetch(u),
     { revalidateOnFocus: false, dedupingInterval: 60_000 }
   );
@@ -297,10 +292,10 @@ export type PlanInput = {
 };
 
 export function useAdminPlanFeatures(planId: number | null) {
-  const { token } = useAuth();
+  const { serverSession } = useAuth();
   const authFetch = useAuthFetch();
   const { data, isLoading, error, mutate } = useSWR(
-    token && planId ? `/api/admin/plans/${planId}/features` : null,
+    serverSession && planId ? `/api/admin/plans/${planId}/features` : null,
     (u: string) => authFetch(u),
     { revalidateOnFocus: false }
   );
@@ -406,10 +401,10 @@ export type CreateUserInput = {
 // ── Administradores (tabla `admins`) ────────────────────────────────────
 
 export function useAdminAdmins() {
-  const { token } = useAuth();
+  const { serverSession } = useAuth();
   const authFetch = useAuthFetch();
   const { data, isLoading, error, mutate } = useSWR(
-    token ? "/api/admin/admins" : null,
+    serverSession ? "/api/admin/admins" : null,
     (u: string) => authFetch(u),
     { revalidateOnFocus: false, dedupingInterval: 15_000 }
   );
@@ -494,10 +489,10 @@ export type AdminOrgSearchResult = {
 };
 
 export function useAdminOrgSearch(query: string) {
-  const { token } = useAuth();
+  const { serverSession } = useAuth();
   const authFetch = useAuthFetch();
   const { data, isLoading, error } = useSWR(
-    token ? `/api/admin/organizations?search=${encodeURIComponent(query)}` : null,
+    serverSession ? `/api/admin/organizations?search=${encodeURIComponent(query)}` : null,
     (u: string) => authFetch(u),
     { revalidateOnFocus: false, dedupingInterval: 10_000 }
   );
@@ -530,10 +525,10 @@ export type AdminPayment = {
 };
 
 export function useAdminPayments(params: { search?: string; status?: string; page?: number } = {}) {
-  const { token } = useAuth();
+  const { serverSession } = useAuth();
   const authFetch = useAuthFetch();
   const { search = "", status = "all", page = 1 } = params;
-  const key = token
+  const key = serverSession
     ? `/api/admin/payments?search=${encodeURIComponent(search)}&status=${status}&page=${page}`
     : null;
 
@@ -572,10 +567,10 @@ export type RegisterPaymentInput = {
 export type AdminOrgPartner = { id: number; name: string };
 
 export function useAdminOrgPartners(orgId: number | null) {
-  const { token } = useAuth();
+  const { serverSession } = useAuth();
   const authFetch = useAuthFetch();
   const { data, isLoading } = useSWR(
-    token && orgId ? `/api/admin/organizations/${orgId}/partners` : null,
+    serverSession && orgId ? `/api/admin/organizations/${orgId}/partners` : null,
     (u: string) => authFetch(u),
     { revalidateOnFocus: false }
   );
@@ -635,10 +630,10 @@ export type AdminPartnerOrgLink = {
 };
 
 export function useAdminPartners() {
-  const { token } = useAuth();
+  const { serverSession } = useAuth();
   const authFetch = useAuthFetch();
   const { data, isLoading, error, mutate } = useSWR(
-    token ? "/api/admin/partners" : null,
+    serverSession ? "/api/admin/partners" : null,
     (u: string) => authFetch(u),
     { revalidateOnFocus: false, dedupingInterval: 15_000 }
   );
@@ -651,10 +646,10 @@ export function useAdminPartners() {
 }
 
 export function useAdminPartner(id: number | null) {
-  const { token } = useAuth();
+  const { serverSession } = useAuth();
   const authFetch = useAuthFetch();
   const { data, isLoading, error, mutate } = useSWR(
-    token && id ? `/api/admin/partners/${id}` : null,
+    serverSession && id ? `/api/admin/partners/${id}` : null,
     (u: string) => authFetch(u),
     { revalidateOnFocus: false }
   );
@@ -838,10 +833,10 @@ export type AdminCreditBatch = {
 };
 
 export function useAdminCreditBatches(partnerId: number | null) {
-  const { token } = useAuth();
+  const { serverSession } = useAuth();
   const authFetch = useAuthFetch();
   const { data, isLoading, error, mutate } = useSWR(
-    token && partnerId ? `/api/admin/partners/${partnerId}/credit-batches` : null,
+    serverSession && partnerId ? `/api/admin/partners/${partnerId}/credit-batches` : null,
     (u: string) => authFetch(u),
     { revalidateOnFocus: false }
   );

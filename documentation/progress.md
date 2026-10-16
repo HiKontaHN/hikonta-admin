@@ -17,9 +17,8 @@ contraseña, edita cualquier suscripción, extiende suscripciones registrando pa
   commit** — confirmar con el usuario antes de `git push`.
 - **Origen:** migración de `app/(dashboard)/admin/*` + `app/api/admin/*` de `yelifin-sistema` a
   repo separado — mismo patrón que ya se hizo con `hikonta-partners`.
-- **Diseño de arquitectura completo:** `database/docs/admin-panel-architecture.md` (panel admin) y
-  `database/docs/partner-dashboard-architecture.md` (pagos/partners) en el repo principal
-  (`yelifin-sistema`) — no se tocan, solo se les da UI/API acá.
+- **Diseño:** el panel administrativo vive por completo en este repositorio; comparte únicamente
+  la base de datos y el proyecto de Firebase con Yelifin y Partners.
 
 ---
 
@@ -45,8 +44,8 @@ contraseña, edita cualquier suscripción, extiende suscripciones registrando pa
 | Decisión | Por qué |
 |---|---|
 | **Repo separado**, no una ruta dentro de `yelifin-sistema` | Subdominio propio (`admin.hikonta.com`), y sobre todo: sacar el bundle de mayor privilegio del JS que se le sirve a un usuario normal |
-| **Tabla `admins` dedicada**, no `subscription.planSlug === 'admin'` | El mecanismo actual en `yelifin-sistema` es un plan de negocio usado como bandera de acceso, insertado a mano en Neon, sin script SQL versionado. `admins` es el mismo patrón que `partners.user_id` |
-| `planSlug === 'admin'` **sigue vivo** en `yelifin-sistema` | No se toca — sigue usándose para el bypass de feature-gating del producto. `admins` es exclusivamente la puerta de `hikonta-admin` |
+| **Tabla `admins` dedicada** | Separa la identidad de plataforma de los planes y permisos de cada negocio; sigue el mismo patrón que `partners.user_id` |
+| **Identidad separada en `admins`** | Yelifin Sistema ya no contiene el panel ni privilegios basados en un plan especial |
 | **Sin `/register` público** | Este panel es god-mode — un admin se vincula por email desde `/admins` (requiere ya ser admin), nunca por auto-alta |
 | **shadcn/ui + Radix + lucide-react + recharts**, no hand-rolled | Panel pesado en formularios/diálogos/toggles — se portó el mismo kit que ya usaban estas pantallas en `yelifin-sistema` |
 | Sidebar = el mismo sistema de `yelifin-sistema` (`components/ui/sidebar.tsx`), pero `variant="sidebar"` no `"floating"` | Pedido explícito: sidebar y navbar pegadas, sin el hueco que deja el variant floating del producto principal |
@@ -63,7 +62,7 @@ este repo no agrega tablas propias, solo les da UI/API.
 
 | Script (en `yelifin-sistema`) | Qué hace | Estado |
 |---|---|---|
-| `database/admin/01-admin-infrastructure.sql` | Crea `admins` + siembra desde el owner del plan `'admin'` | ✅ Ejecutado y verificado (1 fila, `is_active = TRUE`) |
+| Tabla `admins` | Identidad y estado de los administradores de plataforma | ✅ Aplicada y verificada |
 | `database/partners/01-migrate-subscription-payments.sql` | Migra `subscription_payments` a `org_id`/`org_subscription_id` | ✅ Ejecutado (confirmado — la tabla ya tiene esas columnas) |
 | `database/partners/02-partners-infrastructure.sql` | Crea `partners` + `partner_organizations` + `paid_by_partner_id` | ✅ Ejecutado (1 partner de prueba, 6 orgs vinculadas) |
 
@@ -144,41 +143,19 @@ Command/Popover (se evitó a propósito instalar una más).
 - Rate limiting global: 300 solicitudes/min por IP en todo `/api/*` (middleware, `proxy.ts`).
 - Límites extra sobre endpoints sensibles: reset de contraseña (10/15min), agregar admin (5/15min),
   crear usuario (20/15min), registrar pago (30/15min).
-- `verifyAdmin()` (Firebase Admin SDK, runtime Node) es el límite de identidad real en cada API
-  route — el middleware de Edge (`proxy.ts`) **no verifica nada de verdad** (ver bug de cripto en
-  sección 8), es solo una capa de UX.
+- `verifyAdmin()` valida en cada API la cookie de sesión Firebase HTTP-only y la fila activa en
+  `admins`; `proxy.ts` también valida esa sesión antes de servir páginas privadas.
+- Las escrituras validan el origen de la petición y el cliente nunca conserva ni envía un Bearer token.
 - Pendiente: 2FA o allowlist de IP antes de producción.
 
 ---
 
-## 8. Bugs de login encontrados y corregidos
+## 8. Sesión segura unificada
 
-Al probar el login real por primera vez aparecieron tres problemas encadenados, todos en el
-cliente/middleware — el backend (`verifyAdmin()`, `firebase-admin`, JOIN contra `admins`) se probó
-aparte con un token real minteado vía `adminAuth.createCustomToken()` y funcionó perfecto desde el
-principio.
-
-1. **Race condition cookie vs. redirect** — `login/page.tsx` hacía `router.push("/dashboard")`
-   apenas resolvía `signInWithEmailAndPassword()`, pero la cookie `token` (que lee `proxy.ts`) la
-   seteaba el listener `onIdTokenChanged` de `useAuth()`, que dispara async y llegaba después.
-   Fix: setear la cookie explícitamente en `login/page.tsx` antes de navegar.
-2. **Router cache del cliente** — ni así alcanzaba: `router.push` podía servir una respuesta
-   cacheada de `/dashboard` de un intento anterior (rebotado a `/login`). Fix:
-   `window.location.href = "/dashboard"` en vez de `router.push`.
-3. **El bug real, en `proxy.ts`** — `verifyFirebaseToken()` usa
-   `crypto.subtle.importKey("spki", certDer, ...)` sobre el DER de un **certificado X.509
-   completo**, que no es una estructura SPKI válida — `importKey` tira `Invalid keyData` siempre,
-   para cualquier token, incluso uno válido. **Este mismo bug de cripto existe en
-   `yelifin-sistema/proxy.ts`** (no se tocó ese repo, solo se confirmó). La diferencia: ahí "token
-   inválido" hace `NextResponse.next()` (no bloquea, la seguridad real vive en `verifyAdmin()` de
-   cada API route). Acá redirigía duro a `/login`, causando un loop infinito. Fix: copiado el
-   patrón de `yelifin-sistema` — sin cookie o token inválido, dejar pasar.
-
-**Pendiente relacionado, no resuelto:** el import SPKI-sobre-X.509 sigue roto en ambos repos — el
-middleware nunca verifica una firma real. Fix real: cambiar al endpoint JWK de Google
-(`https://www.googleapis.com/service_accounts/v1/jwk/securetoken@system.gserviceaccount.com`) e
-`importKey("jwk", ...)`. No se hizo — no se pidió, y toca un archivo compartido conceptualmente con
-`yelifin-sistema`.
+El login ahora sigue el mismo flujo de Yelifin y Partners: Firebase autentica las credenciales,
+`POST /api/auth/session` valida que el usuario sea un administrador activo y emite una cookie de
+sesión HTTP-only de cinco días. Luego se cierra la persistencia del SDK cliente. El proxy y todas
+las APIs validan esa cookie con Firebase Admin, sin verificación JWT artesanal ni cookie `token`.
 
 Otros bugs de sesiones anteriores (instalación):
 - `local.env` (vacío) casi comiteado por `.gitignore` no cubrir ese nombre exacto — corregido,
@@ -282,10 +259,6 @@ eso sigue siendo exclusivo de `hikonta-admin` (comprar) y de la fase 2 sin const
       todavía en la base real; esta sesión no tenía `DATABASE_URL` cargado para ejecutarlo.
 - [ ] Deploy: proyecto en Vercel + dominio `admin.hikonta.com` + variables de entorno
 - [ ] Evaluar 2FA o allowlist de IP antes de producción
-- [ ] Decidir si se apaga `/admin` en `yelifin-sistema` una vez validado esto en producción —
-      **decisión pospuesta a propósito**, sigue siendo el fallback
-- [ ] Fix real del bug de cripto en `verifyFirebaseToken()` (sección 8) — el middleware de Edge no
-      verifica nada de verdad, solo delega a las API routes
 - [ ] `git push` — todo sigue comiteado solo localmente desde el commit inicial; confirmar con el
       usuario antes de subir
 - [ ] Probar en el navegador, con datos reales, los flujos nuevos que solo se verificaron a nivel
@@ -304,8 +277,5 @@ pnpm install
 pnpm run dev
 ```
 
-`.env.local` ya está lleno y las migraciones de `database/admin/` y `database/partners/` ya
-corrieron en Neon — el panel debería mostrar datos reales con un login de Firebase normal (la
-cuenta vinculada en `admins`). `NEXT_PUBLIC_BYPASS_AUTH` no está seteado, así que no hay bypass
-activo por defecto; para probar sin loguearse hay que agregarlo a mano a `.env.local` (ver
-`README.md`).
+`.env.local` ya está lleno y las migraciones requeridas ya corrieron en Neon. El panel muestra
+datos reales únicamente con un login de Firebase cuya cuenta esté vinculada y activa en `admins`.

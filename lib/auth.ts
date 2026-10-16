@@ -2,6 +2,9 @@
 import { NextRequest } from "next/server";
 import { adminAuth } from "@/lib/firebase-admin";
 import { sql } from "@/lib/db";
+import { hasValidRequestOrigin } from "@/lib/request-origin";
+
+const SESSION_COOKIE = "hikonta_admin_auth";
 
 // ── Tipos ─────────────────────────────────────────────────────────────
 
@@ -17,49 +20,32 @@ type AuthResult =
   | { error: string; status: number; data: null }
   | { error: null; status: 200; data: AdminUser };
 
-// ── BYPASS TEMPORAL (solo para ver el panel sin login) ─────────────────
-// Mismo patrón que hikonta-partners. Activado con NEXT_PUBLIC_BYPASS_AUTH=true
-// en .env.local. ⚠️ Con esto activo, TODAS las rutas /api/admin/* devuelven
-// datos de un admin falso sin validar ningún token — no debe llegar a
-// producción así. El adminId usado es configurable con
-// NEXT_PUBLIC_BYPASS_ADMIN_ID (por defecto 1) — debe existir esa fila en
-// `admins` para ver datos reales.
-const BYPASS_AUTH = process.env.NEXT_PUBLIC_BYPASS_AUTH === "true";
-const BYPASS_ADMIN_ID = Number(process.env.NEXT_PUBLIC_BYPASS_ADMIN_ID ?? "1");
-
-const BYPASS_USER: AdminUser = {
-  userId: 0,
-  adminId: BYPASS_ADMIN_ID,
-  firebaseUid: "bypass",
-  email: "dev@hikonta.local",
-  displayName: "Modo sin autenticación",
-};
-
 // ── verifyAdmin ─────────────────────────────────────────────────────────
-// Análogo a verifyPartner() en hikonta-partners: valida el Firebase JWT y
+// Análogo a verifyPartner() en hikonta-partners: valida la sesión Firebase y
 // resuelve la identidad contra `admins.user_id` — tabla dedicada, NO el
-// plan-hack `subscription.planSlug === 'admin'` que sigue usando
-// yelifin-sistema (ver database/docs/admin-panel-architecture.md en el repo
-// principal para el porqué del cambio).
+// plan de la organización.
 
 export async function verifyAdmin(request: NextRequest): Promise<AuthResult> {
-  if (BYPASS_AUTH) {
-    return { error: null, status: 200, data: BYPASS_USER };
-  }
-
-  const authHeader = request.headers.get("Authorization");
-
-  if (!authHeader?.startsWith("Bearer ")) {
+  const sessionCookie = request.cookies.get(SESSION_COOKIE)?.value;
+  if (!sessionCookie) {
     return { error: "No autorizado", status: 401, data: null };
   }
 
-  const token = authHeader.substring(7);
-
   let decodedToken;
   try {
-    decodedToken = await adminAuth.verifyIdToken(token);
+    decodedToken = await adminAuth.verifySessionCookie(sessionCookie);
   } catch {
-    return { error: "Token inválido o expirado", status: 401, data: null };
+    return { error: "Sesión inválida o expirada", status: 401, data: null };
+  }
+
+  if (decodedToken.email_verified !== true) {
+    return { error: "Debes verificar tu correo para continuar", status: 403, data: null };
+  }
+
+  if (!["GET", "HEAD", "OPTIONS"].includes(request.method)) {
+    if (!hasValidRequestOrigin(request)) {
+      return { error: "Origen no autorizado", status: 403, data: null };
+    }
   }
 
   try {
@@ -70,7 +56,8 @@ export async function verifyAdmin(request: NextRequest): Promise<AuthResult> {
         u.email,
         u.display_name,
         a.id          AS admin_id,
-        a.is_active   AS admin_is_active
+        a.is_active   AS admin_is_active,
+        u.is_active   AS user_is_active
       FROM users u
       JOIN admins a ON a.user_id = u.id
       WHERE u.firebase_uid = ${decodedToken.uid}
@@ -83,6 +70,10 @@ export async function verifyAdmin(request: NextRequest): Promise<AuthResult> {
 
     if (!row.admin_is_active) {
       return { error: "Tu cuenta de administrador está desactivada", status: 403, data: null };
+    }
+
+    if (!row.user_is_active) {
+      return { error: "Esta cuenta ha sido deshabilitada", status: 403, data: null };
     }
 
     return {

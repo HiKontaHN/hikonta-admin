@@ -34,7 +34,7 @@ export async function GET(request: NextRequest) {
 // ── POST /api/admin/partners — crear ──────────────────────────────────────
 // `user_email` es opcional: el coordinador puede vincularse después (el
 // login del partner es un usuario Firebase normal, igual que un admin —
-// ver database/admin/01-admin-infrastructure.sql para el mismo patrón).
+// sigue el mismo patrón de identidad separada que la tabla `admins`).
 export async function POST(request: NextRequest) {
   const auth = await verifyAdmin(request);
   if (!isAuthSuccess(auth)) return createErrorResponse(auth.error, auth.status);

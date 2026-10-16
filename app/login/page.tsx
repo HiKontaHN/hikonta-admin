@@ -1,17 +1,16 @@
 "use client";
 
 import { useState } from "react";
-import { signInWithEmailAndPassword } from "firebase/auth";
+import { signInWithEmailAndPassword, signOut } from "firebase/auth";
 import { auth } from "@/firebase.config";
-import { setTokenCookie } from "@/lib/token-cookie";
 import { HiKontaIcon } from "@/components/shared/hikonta-icon";
 import { Button } from "@/components/ui/button";
 import { Input } from "@/components/ui/input";
 import { Label } from "@/components/ui/label";
 import { Mail, Loader2, Eye, EyeOff } from "lucide-react";
 
-// Sin /register — un administrador se vincula a mano en Neon (tabla
-// `admins`, ver database/admin/ en yelifin-sistema). Este panel es el único
+// Sin /register — un administrador se vincula a mano en Neon mediante la
+// tabla `admins`. Este panel es el único
 // con capacidad de resetear contraseñas de cualquier usuario de la
 // plataforma; no tiene alta pública.
 export default function LoginPage() {
@@ -27,21 +26,32 @@ export default function LoginPage() {
     setLoading(true);
     try {
       const cred = await signInWithEmailAndPassword(auth, email.trim(), password);
-      // proxy.ts (middleware) valida la cookie `token`, no el estado de
-      // Firebase en el cliente — hay que setearla ACÁ antes de navegar. Si
-      // se deja que la setee el listener onIdTokenChanged de useAuth() (que
-      // dispara async, después de esta función), router.push llega primero:
-      // el middleware no encuentra cookie y rebota de vuelta a /login.
       const idToken = await cred.user.getIdToken();
-      setTokenCookie(idToken);
-      // Navegación dura, no router.push(). El router cache del cliente puede
-      // haber guardado una respuesta previa de /dashboard (redirigida a
-      // /login por el middleware, de antes de tener cookie) y servirla de
-      // nuevo sin volver a pasar por proxy.ts. Un reload completo garantiza
-      // una petición fresca con la cookie ya seteada.
+
+      const sessionResponse = await fetch("/api/auth/session", {
+        method: "POST",
+        headers: { "Content-Type": "application/json" },
+        body: JSON.stringify({ idToken }),
+      });
+      const sessionBody = await sessionResponse.json().catch(() => ({}));
+      if (!sessionResponse.ok) {
+        throw new Error(sessionBody?.error ?? "No se pudo iniciar la sesión");
+      }
+
+      await signOut(auth);
       window.location.href = "/dashboard";
-    } catch {
-      setError("Correo o contraseña incorrectos");
+    } catch (loginError: any) {
+      await signOut(auth).catch(() => undefined);
+      const firebaseCredentialError = [
+        "auth/invalid-credential",
+        "auth/user-not-found",
+        "auth/wrong-password",
+      ].includes(loginError?.code);
+      setError(
+        firebaseCredentialError
+          ? "Correo o contraseña incorrectos"
+          : (loginError?.message ?? "No se pudo iniciar la sesión"),
+      );
     } finally {
       setLoading(false);
     }
