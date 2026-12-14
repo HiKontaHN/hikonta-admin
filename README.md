@@ -43,8 +43,8 @@ npm install
 npm run dev
 ```
 
-Este repo **no trae `.env.local`** (a diferencia de `hikonta-partners`, que lo copió de un setup
-ya andando) — hay que crearlo a mano con las mismas credenciales que `yelifin-sistema/.env.local`:
+Este repo no versiona `.env.local`. Copiar `.env.example` a `.env.local` y completar las mismas
+credenciales que usa `yelifin-sistema`, más la conexión interna de monitoreo:
 
 ```
 # Neon — misma base de datos que yelifin-sistema/hikonta-partners
@@ -62,6 +62,10 @@ NEXT_PUBLIC_FIREBASE_STORAGE_BUCKET=
 FIREBASE_PROJECT_ID=
 FIREBASE_CLIENT_EMAIL=
 FIREBASE_PRIVATE_KEY=
+
+# Monitoreo — backend Nest y secreto compartido servidor-a-servidor
+HIKONTA_BACKEND_URL=
+MONITORING_ADMIN_TOKEN=
 
 ```
 
@@ -84,10 +88,12 @@ app/
                                 features por categoría
     admins/                    gestión de la tabla `admins` — agregar por email, activar/
                                 desactivar, eliminar
+    monitoring/                telemetría operativa del backend y presencia de usuarios
   api/admin/
     me/                        identidad del administrador autenticado
     stats/                     conteos de usuarios/suscripciones + planes con más usuarios
     storage/                   tamaño de BD, tablas más grandes, orgs con más filas, imágenes
+    monitoring/                proxy autenticado hacia la telemetría interna del backend
     users/                     lista (búsqueda + filtro + paginación) + POST crear usuario completo
     users/[id]/                detalle (actividad + almacenamiento) + PATCH (suscripción,
                                 contraseña, activo/inactivo)

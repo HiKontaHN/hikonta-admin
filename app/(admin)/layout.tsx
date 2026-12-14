@@ -20,6 +20,7 @@ const NAV_LABELS: Record<string, string> = {
   "/plans": "Planes",
   "/payments": "Pagos",
   "/partners": "Partners",
+  "/monitoring": "Monitoreo",
   "/admins": "Administradores",
 };
 

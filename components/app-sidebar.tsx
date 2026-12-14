@@ -3,7 +3,7 @@
 
 import Link from "next/link";
 import { usePathname } from "next/navigation";
-import { Home, Users, Crown, Shield, Receipt, Handshake, ChevronsLeft, ChevronsRight } from "lucide-react";
+import { Activity, Home, Users, Crown, Shield, Receipt, Handshake, ChevronsLeft, ChevronsRight } from "lucide-react";
 import { cn } from "@/lib/utils";
 import { HiKontaIcon } from "@/components/shared/hikonta-icon";
 import { HiKontaTitle } from "@/components/shared/hikonta-title";
@@ -24,6 +24,7 @@ const NAV = [
   { title: "Planes",          url: "/plans",      icon: Crown },
   { title: "Pagos",           url: "/payments",   icon: Receipt },
   { title: "Partners",        url: "/partners",   icon: Handshake },
+  { title: "Monitoreo",       url: "/monitoring", icon: Activity },
   { title: "Administradores", url: "/admins",     icon: Shield },
 ];
 
