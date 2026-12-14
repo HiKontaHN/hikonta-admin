@@ -1,19 +1,26 @@
 # Monitoreo operativo de HiKonta
 
-El panel `/monitoring` de `hikonta-admin` muestra telemetría recopilada por
-`hikonta-backend`: presencia aproximada, solicitudes, errores 5xx, latencia,
-CPU/RAM, memoria del proceso y consultas SQL que tardan al menos un segundo.
+El panel `/monitoring` usa por defecto la API de Next.js de Yelifin Sistema.
+Muestra presencia, solicitudes, errores 5xx, latencia y carga por endpoint.
+Las métricas de host, SQL lento y carga por usuario están disponibles en el modo Nest.
 
 ## Activación
 
 1. Ejecutar `database/migrations/Monitoreo/v4.39-system-monitoring.sql` desde el repositorio
    `yelifin-sistema` usando una conexión directa de Neon. Probar primero en una
    rama de la base; no usar la URL pooled para migraciones.
+2. Desplegar Yelifin Sistema y Admin con acceso a la misma base donde se aplicó
+   la migración. Next.js guarda las muestras en segundo plano y Admin las
+   consulta directamente con su conexión a la base de datos.
+
+## Origen alternativo Nest
+
+1. Configurar `MONITORING_SOURCE=nest` en Admin.
 2. Generar un secreto aleatorio largo y configurar el mismo valor como
    `MONITORING_ADMIN_TOKEN` en `hikonta-backend` y `hikonta-admin`.
 3. Configurar `HIKONTA_BACKEND_URL` en Admin con la raíz del backend, sin `/api`.
-4. Dejar `MONITORING_ENABLED=true` en el backend y desplegar juntos backend,
-   aplicación principal y Admin.
+4. Dejar `MONITORING_ENABLED=true` en Nest y enrutar los pulsos de presencia a
+   ese backend si Nest está sirviendo la API del producto.
 
 El secreto nunca se envía al navegador. El navegador de Admin consulta su ruta
 autenticada `/api/admin/monitoring`; esa ruta servidor-a-servidor agrega el

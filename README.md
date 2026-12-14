@@ -63,7 +63,8 @@ FIREBASE_PROJECT_ID=
 FIREBASE_CLIENT_EMAIL=
 FIREBASE_PRIVATE_KEY=
 
-# Monitoreo — backend Nest y secreto compartido servidor-a-servidor
+# Monitoreo — Next.js por defecto, variables de conexión solo para Nest
+MONITORING_SOURCE=next
 HIKONTA_BACKEND_URL=
 MONITORING_ADMIN_TOKEN=
 
@@ -93,7 +94,7 @@ app/
     me/                        identidad del administrador autenticado
     stats/                     conteos de usuarios/suscripciones + planes con más usuarios
     storage/                   tamaño de BD, tablas más grandes, orgs con más filas, imágenes
-    monitoring/                proxy autenticado hacia la telemetría interna del backend
+    monitoring/                lectura autenticada de la telemetría de Next.js o Nest
     users/                     lista (búsqueda + filtro + paginación) + POST crear usuario completo
     users/[id]/                detalle (actividad + almacenamiento) + PATCH (suscripción,
                                 contraseña, activo/inactivo)

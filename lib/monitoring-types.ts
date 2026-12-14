@@ -8,6 +8,7 @@ export type MonitoringTotals = {
 };
 
 export type MonitoringReport = {
+  source?: "next" | "nest";
   enabled: boolean;
   generatedAt: string;
   retentionHours: number;

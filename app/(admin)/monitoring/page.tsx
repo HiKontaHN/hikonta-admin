@@ -43,7 +43,9 @@ export default function MonitoringPage() {
           </div>
           <div>
             <h1 className="text-2xl font-semibold tracking-tight">Monitoreo</h1>
-            <p className="text-sm text-muted-foreground">Actividad, rendimiento y salud del backend de HiKonta</p>
+            <p className="text-sm text-muted-foreground">
+              {report?.source === "next" ? "Actividad y rendimiento de la API de Next.js" : "Actividad, rendimiento y salud del backend de HiKonta"}
+            </p>
           </div>
         </div>
         <div className="flex flex-wrap items-center gap-2">
@@ -78,7 +80,9 @@ export default function MonitoringPage() {
       {report?.coverage.partial && (
         <div className="flex items-start gap-3 rounded-xl border border-amber-500/30 bg-amber-500/5 p-4 text-sm">
           <Clock3 className="mt-0.5 size-4 shrink-0 text-amber-600" />
-          <p>La cobertura de este período es parcial: el proceso actual comenzó el {dateTime.format(new Date(report.coverage.startedAt))}.</p>
+          <p>{report.source === "next"
+            ? "El período alcanzó el límite de muestras. Se muestran las más recientes."
+            : `La cobertura de este período es parcial. El proceso actual comenzó el ${dateTime.format(new Date(report.coverage.startedAt))}.`}</p>
         </div>
       )}
 
@@ -107,8 +111,10 @@ function MonitoringContent({ report }: { report: NonNullable<ReturnType<typeof u
         <MetricCard icon={Zap} label="Solicitudes" value={number.format(summary.requests)} detail={`${summary.slow} lentas`} />
         <MetricCard icon={Gauge} label="P95 aprox." value={`${number.format(summary.p95Ms)} ms`} detail={`Promedio ${summary.averageMs} ms`} />
         <MetricCard icon={AlertTriangle} label="Errores 5xx" value={number.format(summary.errors)} detail={summary.requests ? `${((summary.errors / summary.requests) * 100).toFixed(1)} %` : "0 %"} danger={summary.errors > 0} />
-        <MetricCard icon={Cpu} label="CPU servidor" value={resources ? `${resources.hostCpuPercent.toFixed(1)} %` : "—"} detail={resources ? `Proceso ${resources.processCpuPercent.toFixed(1)} %` : "Sin muestra"} />
-        <MetricCard icon={MemoryStick} label="RAM servidor" value={resources ? `${hostMemoryPercent.toFixed(1)} %` : "—"} detail={resources ? `${bytes(resources.rss)} RSS` : "Sin muestra"} />
+        {report.source !== "next" && <>
+          <MetricCard icon={Cpu} label="CPU servidor" value={resources ? `${resources.hostCpuPercent.toFixed(1)} %` : "—"} detail={resources ? `Proceso ${resources.processCpuPercent.toFixed(1)} %` : "Sin muestra"} />
+          <MetricCard icon={MemoryStick} label="RAM servidor" value={resources ? `${hostMemoryPercent.toFixed(1)} %` : "—"} detail={resources ? `${bytes(resources.rss)} RSS` : "Sin muestra"} />
+        </>}
       </div>
 
       <div className="grid gap-4 xl:grid-cols-2">
@@ -125,7 +131,7 @@ function MonitoringContent({ report }: { report: NonNullable<ReturnType<typeof u
           </LineChart>
         </ChartCard>
 
-        <ChartCard title="CPU y memoria del servidor">
+        {report.source !== "next" && <ChartCard title="CPU y memoria del servidor">
           <LineChart data={report.series} margin={{ top: 8, right: 12, bottom: 0, left: -18 }}>
             <CartesianGrid strokeDasharray="3 3" stroke="var(--border)" />
             <XAxis dataKey="at" tickFormatter={(value) => time.format(new Date(value))} tick={{ fontSize: 11 }} stroke="var(--muted-foreground)" />
@@ -135,7 +141,7 @@ function MonitoringContent({ report }: { report: NonNullable<ReturnType<typeof u
             <Line type="monotone" dataKey="hostCpuPercent" name="CPU" stroke="var(--chart-4)" strokeWidth={2} dot={false} connectNulls={false} />
             <Line type="monotone" dataKey="memoryPercent" name="RAM" stroke="var(--chart-2)" strokeWidth={2} dot={false} connectNulls={false} />
           </LineChart>
-        </ChartCard>
+        </ChartCard>}
 
         <ChartCard title="Latencia HTTP">
           <LineChart data={report.series} margin={{ top: 8, right: 12, bottom: 0, left: -10 }}>
@@ -168,7 +174,7 @@ function MonitoringContent({ report }: { report: NonNullable<ReturnType<typeof u
         {report.endpoints.length === 0 && <EmptyRow text="Todavía no hay solicitudes en este período." />}
       </DataTableCard>
 
-      <div className="grid gap-4 xl:grid-cols-2">
+      {report.source !== "next" && <div className="grid gap-4 xl:grid-cols-2">
         <DataTableCard title="Carga por usuario" empty="Sin actividad de usuarios.">
           <Table>
             <TableHeader><TableRow><TableHead>Usuario</TableHead><TableHead className="text-right">Solicitudes</TableHead><TableHead className="text-right">Promedio</TableHead><TableHead className="text-right">Errores</TableHead></TableRow></TableHeader>
@@ -184,7 +190,7 @@ function MonitoringContent({ report }: { report: NonNullable<ReturnType<typeof u
           </Table>
           {report.slowQueries.length === 0 && <EmptyRow text="No se registraron consultas SQL lentas." />}
         </DataTableCard>
-      </div>
+      </div>}
 
       {resources && (
         <Card>
