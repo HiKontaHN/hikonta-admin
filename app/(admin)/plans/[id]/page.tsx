@@ -15,9 +15,12 @@ import { Input } from "@/components/ui/input";
 import { Label } from "@/components/ui/label";
 import { Switch } from "@/components/ui/switch";
 import { Skeleton } from "@/components/ui/skeleton";
+import { Select, SelectContent, SelectItem, SelectTrigger, SelectValue } from "@/components/ui/select";
+import { cn } from "@/lib/utils";
 import {
   ArrowLeft, Package, ShoppingCart, HardDrive, ArrowLeftRight,
   Loader2, Boxes, Users, Wallet, CalendarDays, BarChart3, Shield, Puzzle,
+  LayoutGrid, Search, Settings2, SlidersHorizontal, X,
 } from "lucide-react";
 import { toast } from "sonner";
 
@@ -26,6 +29,9 @@ const PLAN_FEATURE_DESCRIPTIONS: Partial<Record<string, string>> = {
   "inventory.incoming": "Compras pendientes de llegada. Requiere Compras / lotes para administrarlas.",
   "finances.receivables_payables": "Acceso al módulo de cuentas por cobrar y por pagar.",
   "sales.partial_payments": "Permite ventas a crédito y registrar un abono al confirmar una venta.",
+  "events.manage": "Acceso al módulo para gestionar eventos y ferias.",
+  "events.inventory": "Opción reservada para el inventario asignado a eventos.",
+  "reports.events": "Acceso al reporte de eventos y sus exportaciones.",
 };
 
 const CATEGORY_LABELS: Record<string, string> = {
@@ -39,6 +45,18 @@ const CATEGORY_LABELS: Record<string, string> = {
   INTEGRATIONS: "Integraciones",
   ADMIN:        "Administración",
 };
+
+const STATUS_FILTERS = [
+  { value: "all", label: "Todas" },
+  { value: "enabled", label: "Activas" },
+  { value: "disabled", label: "Inactivas" },
+] as const;
+
+type StatusFilter = (typeof STATUS_FILTERS)[number]["value"];
+
+function searchable(value: string): string {
+  return value.normalize("NFD").replace(/\p{Diacritic}/gu, "").toLocaleLowerCase("es");
+}
 
 const CATEGORY_ICONS: Record<string, React.ReactNode> = {
   PRODUCTS:     <Package className="size-4" />,
@@ -70,7 +88,7 @@ export default function AdminPlanDetailPage() {
   // Neon devuelve BIGINT como string — normalizar antes de comparar
   const plan = plans.find((p) => Number(p.id) === planId) ?? null;
 
-  const { features, isLoading: featuresLoading, mutate: mutateFeatures } = useAdminPlanFeatures(planId);
+  const { features, isLoading: featuresLoading, error: featuresError, mutate: mutateFeatures } = useAdminPlanFeatures(planId);
   const { updatePlan, isSaving: savingLimits } = useAdminUpdatePlan();
   const { updateFeatures, isSaving: savingFeatures } = useAdminUpdatePlanFeatures(planId);
 
@@ -123,6 +141,10 @@ export default function AdminPlanDetailPage() {
 
   // ── Opciones (features) ──────────────────────────────────────────────
   const [toggles, setToggles] = useState<Record<number, boolean>>({});
+  const [section, setSection] = useState<"options" | "limits">("options");
+  const [category, setCategory] = useState("all");
+  const [statusFilter, setStatusFilter] = useState<StatusFilter>("all");
+  const [search, setSearch] = useState("");
 
   useEffect(() => {
     if (features.length > 0) {
@@ -130,26 +152,55 @@ export default function AdminPlanDetailPage() {
     }
   }, [features]);
 
-  const featuresDirty = useMemo(
-    () => features.some((f) => toggles[f.id] !== undefined && toggles[f.id] !== f.is_enabled),
+  const changedFeatures = useMemo(
+    () => features.filter((f) => toggles[f.id] !== undefined && toggles[f.id] !== f.is_enabled),
     [features, toggles]
   );
 
-  const enabledCount = Object.values(toggles).filter(Boolean).length;
+  const isEnabled = (feature: PlanFeatureRow) => toggles[feature.id] ?? feature.is_enabled;
+  const enabledCount = features.filter(isEnabled).length;
 
   const byCategory = useMemo(() => {
     const groups: Record<string, PlanFeatureRow[]> = {};
     for (const f of features) {
-      (groups[f.category] ??= []).push(f);
+      const displayCategory = f.feature_key === "reports.events" ? "EVENTS" : f.category;
+      (groups[displayCategory] ??= []).push(f);
     }
     return groups;
   }, [features]);
 
+  const categories = [
+    ...Object.keys(CATEGORY_LABELS).filter((key) => byCategory[key]),
+    ...Object.keys(byCategory).filter((key) => !Object.hasOwn(CATEGORY_LABELS, key)),
+  ];
+  const query = searchable(search.trim());
+  const visibleGroups = categories
+    .filter((key) => category === "all" || key === category)
+    .map((key) => ({
+      key,
+      rows: byCategory[key].filter((feature) => {
+        const matchesStatus = statusFilter === "all" || isEnabled(feature) === (statusFilter === "enabled");
+        const matchesSearch = !query || searchable([
+          feature.feature_name, feature.feature_key,
+          CATEGORY_LABELS[key] ?? key, PLAN_FEATURE_DESCRIPTIONS[feature.feature_key] ?? "",
+        ].join(" ")).includes(query);
+        return matchesStatus && matchesSearch;
+      }),
+    }))
+    .filter(({ rows }) => rows.length > 0);
+
+  const resetFilters = () => {
+    setCategory("all");
+    setStatusFilter("all");
+    setSearch("");
+  };
+
   const handleSaveFeatures = async () => {
+    if (!changedFeatures.length || savingFeatures) return;
     try {
-      await updateFeatures(toggles);
+      await updateFeatures(Object.fromEntries(changedFeatures.map((feature) => [feature.id, toggles[feature.id]])));
+      await mutateFeatures();
       toast.success("Opciones del plan actualizadas");
-      mutateFeatures();
     } catch (e: any) {
       toast.error(e.message || "Error al guardar opciones");
     }
@@ -162,10 +213,10 @@ export default function AdminPlanDetailPage() {
   }
 
   return (
-    <div className="space-y-5 pb-10 max-w-3xl mx-auto">
+    <div className="mx-auto max-w-6xl space-y-5 pb-8">
       {/* Header */}
       <div className="flex items-center gap-3">
-        <Button variant="ghost" size="icon" onClick={() => push("/plans")}>
+        <Button variant="outline" size="icon" className="shrink-0" aria-label="Volver a planes" onClick={() => push("/plans")}>
           <ArrowLeft className="size-4" />
         </Button>
         <div className="flex-1 min-w-0">
@@ -178,7 +229,7 @@ export default function AdminPlanDetailPage() {
             ) : isLoading ? "Cargando…" : "Plan no encontrado"}
           </p>
         </div>
-        {plan && !plan.is_active && <Badge variant="secondary">Inactivo</Badge>}
+        {plan && <Badge variant={plan.is_active ? "outline" : "secondary"}>{plan.is_active ? "Activo" : "Inactivo"}</Badge>}
       </div>
 
       {isLoading && !plan ? (
@@ -194,8 +245,21 @@ export default function AdminPlanDetailPage() {
         </Card>
       ) : (
         <>
+          <div className="flex w-fit gap-1 rounded-lg border bg-card p-1" role="group" aria-label="Configuración del plan">
+            <Button type="button" size="sm" variant={section === "options" ? "secondary" : "ghost"}
+              aria-pressed={section === "options"} onClick={() => setSection("options")}>
+              <Settings2 aria-hidden="true" /> Opciones
+              {changedFeatures.length > 0 && <span aria-label="Cambios sin guardar" className="size-2 rounded-full bg-primary" />}
+            </Button>
+            <Button type="button" size="sm" variant={section === "limits" ? "secondary" : "ghost"}
+              aria-pressed={section === "limits"} onClick={() => setSection("limits")}>
+              <SlidersHorizontal aria-hidden="true" /> Límites de uso
+              {limitsDirty && <span aria-label="Cambios sin guardar" className="size-2 rounded-full bg-primary" />}
+            </Button>
+          </div>
+
           {/* ── Límites ── */}
-          <Card>
+          {section === "limits" && <Card className="max-w-4xl">
             <CardHeader className="pb-3">
               <CardTitle className="text-base">Límites de uso</CardTitle>
               <p className="text-xs text-muted-foreground">
@@ -274,66 +338,134 @@ export default function AdminPlanDetailPage() {
                 </Button>
               </div>
             </CardContent>
-          </Card>
+          </Card>}
 
           {/* ── Opciones ── */}
-          <Card>
-            <CardHeader className="pb-3">
-              <div className="flex items-center justify-between gap-2">
-                <div>
-                  <CardTitle className="text-base">Opciones del plan</CardTitle>
-                  <p className="text-xs text-muted-foreground mt-1">
-                    Funciones a las que tienen acceso las organizaciones con este plan.
-                  </p>
-                </div>
-                <Badge variant="outline" className="shrink-0">
+          {section === "options" && <Card className="gap-0 py-0">
+            <CardHeader className="flex flex-wrap items-start justify-between gap-3 px-4 py-5 sm:px-6">
+              <div>
+                <CardTitle className="text-lg">Opciones del plan</CardTitle>
+                <p className="mt-1.5 text-sm text-muted-foreground">Elige qué funciones incluye {plan.name}.</p>
+              </div>
+              {!featuresLoading && !featuresError && features.length > 0 && (
+                <Badge variant="outline" className="h-7 gap-2 px-3 tabular-nums">
+                  <span aria-hidden="true" className="size-2 rounded-full bg-primary" />
                   {enabledCount} de {features.length} activas
                 </Badge>
-              </div>
+              )}
             </CardHeader>
-            <CardContent className="space-y-5">
+            <CardContent className="border-t p-0">
               {featuresLoading ? (
-                <div className="space-y-3">
-                  {[1, 2, 3].map((i) => <Skeleton key={i} className="h-24 rounded-lg" />)}
+                <div className="space-y-3 p-5">
+                  {[1, 2, 3].map((i) => <Skeleton key={i} className="h-14 rounded-lg" />)}
                 </div>
+              ) : featuresError ? (
+                <div className="space-y-3 p-6 text-sm" role="alert">
+                  <p>No se pudieron cargar las opciones del plan.</p>
+                  <Button variant="outline" size="sm" onClick={() => void mutateFeatures()}>Reintentar</Button>
+                </div>
+              ) : !features.length ? (
+                <p className="p-6 text-sm text-muted-foreground">El catálogo de opciones está vacío.</p>
               ) : (
-                Object.entries(byCategory).map(([category, rows]) => (
-                  <div key={category} className="space-y-2">
-                    <div className="flex items-center gap-1.5 text-sm font-medium text-muted-foreground">
-                      {CATEGORY_ICONS[category]}
-                      {CATEGORY_LABELS[category] ?? category}
-                    </div>
-                    <div className="rounded-lg border divide-y">
-                      {rows.map((f) => (
-                        <div key={f.id} className="flex items-center justify-between gap-3 px-3 py-2.5">
-                          <div className="min-w-0">
-                            <p className="text-sm font-medium leading-tight">{f.feature_name}</p>
-                            <p className="text-xs text-muted-foreground">
-                              {PLAN_FEATURE_DESCRIPTIONS[f.feature_key] ?? f.feature_key}
-                            </p>
-                          </div>
-                          <Switch
-                            aria-label={f.feature_name}
-                            checked={toggles[f.id] ?? false}
-                            onCheckedChange={(v) =>
-                              setToggles((prev) => ({ ...prev, [f.id]: v }))
-                            }
-                          />
-                        </div>
+                <div className="grid min-w-0 lg:grid-cols-[13rem_minmax(0,1fr)]">
+                  <nav aria-label="Categorías de opciones" className="hidden border-r bg-muted/25 p-3 lg:block">
+                    <div className="sticky top-3 space-y-1">
+                      {["all", ...categories].map((key) => (
+                        <Button key={key} type="button" size="sm" variant={category === key ? "secondary" : "ghost"}
+                          aria-pressed={category === key} onClick={() => setCategory(key)}
+                          className="w-full justify-start gap-2.5 px-2.5">
+                          {key === "all" ? <LayoutGrid aria-hidden="true" /> : CATEGORY_ICONS[key]}
+                          <span className="truncate">{key === "all" ? "Todas las categorías" : CATEGORY_LABELS[key] ?? key}</span>
+                          <span className="ml-auto text-xs tabular-nums text-muted-foreground">
+                            {key === "all" ? enabledCount : byCategory[key].filter(isEnabled).length}
+                          </span>
+                        </Button>
                       ))}
                     </div>
-                  </div>
-                ))
-              )}
+                  </nav>
 
-              <div className="flex justify-end pt-1">
-                <Button onClick={handleSaveFeatures} disabled={!featuresDirty || savingFeatures}>
-                  {savingFeatures && <Loader2 className="size-3.5 animate-spin mr-1.5" />}
-                  Guardar opciones
-                </Button>
-              </div>
+                  <div className="min-w-0 space-y-5 p-4 sm:p-5">
+                    <div className="flex flex-wrap items-center gap-2.5">
+                      <div className="relative min-w-44 flex-1">
+                        <Search aria-hidden="true" className="pointer-events-none absolute left-3 top-1/2 size-4 -translate-y-1/2 text-muted-foreground" />
+                        <Input type="search" aria-label="Buscar opciones" placeholder="Buscar opciones…"
+                          value={search} onChange={(event) => setSearch(event.target.value)} className="pl-9" />
+                      </div>
+                      <div role="group" aria-label="Estado de las opciones" className="flex gap-0.5 rounded-lg border bg-muted/35 p-0.5">
+                        {STATUS_FILTERS.map(({ value, label }) => (
+                          <Button key={value} type="button" size="sm" variant={statusFilter === value ? "secondary" : "ghost"}
+                            className="h-7 px-2.5" aria-pressed={statusFilter === value} onClick={() => setStatusFilter(value)}>
+                            {label}
+                          </Button>
+                        ))}
+                      </div>
+                      <div className="w-full lg:hidden">
+                        <Select value={category} onValueChange={setCategory}>
+                          <SelectTrigger className="w-full" aria-label="Categoría de opciones"><SelectValue /></SelectTrigger>
+                          <SelectContent>
+                            <SelectItem value="all">Todas las categorías</SelectItem>
+                            {categories.map((key) => <SelectItem key={key} value={key}>{CATEGORY_LABELS[key] ?? key}</SelectItem>)}
+                          </SelectContent>
+                        </Select>
+                      </div>
+                    </div>
+
+                    {visibleGroups.length ? visibleGroups.map(({ key, rows }) => (
+                      <section key={key} aria-labelledby={`options-${key}`} className="overflow-hidden rounded-lg border">
+                        <div className="flex items-center gap-2.5 border-b bg-muted/35 px-3.5 py-2.5">
+                          <span className="text-muted-foreground">{CATEGORY_ICONS[key]}</span>
+                          <h2 id={`options-${key}`} className="text-sm font-semibold">{CATEGORY_LABELS[key] ?? key}</h2>
+                          <span className="ml-auto text-xs tabular-nums text-muted-foreground">
+                            {byCategory[key].filter(isEnabled).length} de {byCategory[key].length} activas
+                          </span>
+                        </div>
+                        <div className="divide-y">
+                          {rows.map((feature) => (
+                            <div key={feature.id} className="flex min-h-14 items-center justify-between gap-3 px-3.5 py-2.5">
+                              <label htmlFor={`plan-feature-${feature.id}`} className={cn("min-w-0", !savingFeatures && "cursor-pointer")}>
+                                <span className="block text-sm font-medium leading-snug">{feature.feature_name}</span>
+                                {PLAN_FEATURE_DESCRIPTIONS[feature.feature_key] && (
+                                  <span className="mt-0.5 block text-xs text-muted-foreground">{PLAN_FEATURE_DESCRIPTIONS[feature.feature_key]}</span>
+                                )}
+                              </label>
+                              <Switch id={`plan-feature-${feature.id}`} checked={isEnabled(feature)} disabled={savingFeatures}
+                                onCheckedChange={(enabled) => setToggles((prev) => ({ ...prev, [feature.id]: enabled }))} />
+                            </div>
+                          ))}
+                        </div>
+                      </section>
+                    )) : (
+                      <div className="rounded-lg border border-dashed p-8 text-center">
+                        <p className="text-sm font-medium">No hay opciones con esos filtros.</p>
+                        <Button type="button" variant="ghost" size="sm" className="mt-2" onClick={resetFilters}>
+                          <X aria-hidden="true" /> Limpiar filtros
+                        </Button>
+                      </div>
+                    )}
+                  </div>
+                </div>
+              )}
             </CardContent>
-          </Card>
+            {!featuresLoading && !featuresError && features.length > 0 && (
+              <div className="sticky bottom-0 z-10 flex flex-wrap items-center justify-between gap-3 rounded-b-lg border-t bg-card px-4 py-3 sm:px-6">
+                <span aria-live="polite" className="text-sm text-muted-foreground">
+                  {changedFeatures.length === 1 ? "1 cambio sin guardar" : changedFeatures.length ? `${changedFeatures.length} cambios sin guardar` : "Sin cambios pendientes"}
+                </span>
+                <div className="flex items-center gap-2">
+                  {changedFeatures.length > 0 && (
+                    <Button type="button" variant="ghost" size="sm" disabled={savingFeatures}
+                      onClick={() => setToggles(Object.fromEntries(features.map((feature) => [feature.id, feature.is_enabled])))}>
+                      Descartar
+                    </Button>
+                  )}
+                  <Button onClick={handleSaveFeatures} disabled={!changedFeatures.length || savingFeatures} size="sm">
+                    {savingFeatures && <Loader2 className="size-4 animate-spin" />}
+                    Guardar opciones
+                  </Button>
+                </div>
+              </div>
+            )}
+          </Card>}
         </>
       )}
     </div>
