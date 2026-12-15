@@ -214,7 +214,7 @@ export default function AdminPlanDetailPage() {
   }
 
   return (
-    <div className="mx-auto flex h-full min-h-0 w-full max-w-6xl flex-col gap-3 overflow-hidden pb-3 sm:gap-4 lg:pb-0">
+    <div className="@container mx-auto flex h-full min-h-0 w-full max-w-6xl flex-col gap-3 overflow-hidden pb-3 sm:gap-4 lg:pb-0">
       {/* Header */}
       <div className="flex shrink-0 items-center gap-3">
         <Button variant="outline" size="icon" className="shrink-0" aria-label="Volver a planes" onClick={() => push("/plans")}>
@@ -246,7 +246,7 @@ export default function AdminPlanDetailPage() {
         </Card>
       ) : (
         <>
-          <div className="flex w-fit max-w-full shrink-0 flex-wrap gap-1 rounded-lg border bg-card p-1" role="group" aria-label="Configuración del plan">
+          <div className="flex w-fit max-w-full shrink-0 flex-wrap gap-1 rounded-lg border bg-card p-1 @min-[56rem]:hidden" role="group" aria-label="Configuración del plan">
             <Button type="button" size="sm" variant={section === "options" ? "secondary" : "ghost"}
               aria-pressed={section === "options"} onClick={() => setSection("options")}>
               <Settings2 aria-hidden="true" /> Opciones
@@ -259,223 +259,226 @@ export default function AdminPlanDetailPage() {
             </Button>
           </div>
 
-          {/* ── Límites ── */}
-          {section === "limits" && <div className="min-h-0 flex-1 overflow-y-auto overscroll-contain" tabIndex={0} role="region" aria-label="Límites de uso del plan">
-          <Card className="max-w-4xl">
-            <CardHeader className="pb-3">
-              <CardTitle className="text-base">Límites de uso</CardTitle>
-              <p className="text-xs text-muted-foreground">
-                Dejar un campo vacío = sin límite. Los límites se validan al crear cada recurso.
-              </p>
-            </CardHeader>
-            <CardContent className="space-y-4">
-              {limits && (
-                <div className="grid grid-cols-2 lg:grid-cols-4 gap-3">
-                  <div className="space-y-1.5">
-                    <Label className="text-xs flex items-center gap-1">
-                      <Package className="size-3" /> Productos
-                    </Label>
-                    <Input
-                      type="number" min="0" placeholder="∞"
-                      value={limits.max_products}
-                      onChange={(e) => setLimits({ ...limits, max_products: e.target.value })}
-                    />
+          <div className="grid min-h-0 flex-1 grid-rows-[minmax(0,1fr)] gap-4 @min-[56rem]:grid-cols-[minmax(0,1fr)_minmax(16rem,0.36fr)]">
+            {/* ── Opciones ── */}
+            <div className={cn("min-h-0 min-w-0 flex-col gap-3 @min-[56rem]:flex", section === "options" ? "flex" : "hidden")}>
+              <Card className="min-h-0 flex-1 gap-0 overflow-hidden py-0">
+                <CardHeader className="flex shrink-0 flex-wrap items-start justify-between gap-2 px-4 py-3 sm:px-6 sm:py-4">
+                  <div>
+                    <CardTitle className="text-lg">Opciones del plan</CardTitle>
+                    <p className="mt-1.5 text-sm text-muted-foreground">Elige qué funciones incluye {plan.name}.</p>
                   </div>
-                  <div className="space-y-1.5">
-                    <Label className="text-xs flex items-center gap-1">
-                      <ShoppingCart className="size-3" /> Ventas/mes
-                    </Label>
-                    <Input
-                      type="number" min="0" placeholder="∞"
-                      value={limits.max_sales_per_month}
-                      onChange={(e) => setLimits({ ...limits, max_sales_per_month: e.target.value })}
-                    />
-                  </div>
-                  <div className="space-y-1.5">
-                    <Label className="text-xs flex items-center gap-1">
-                      <ArrowLeftRight className="size-3" /> Transacciones/mes
-                    </Label>
-                    <Input
-                      type="number" min="0" placeholder="∞"
-                      value={limits.max_transactions_per_month}
-                      onChange={(e) => setLimits({ ...limits, max_transactions_per_month: e.target.value })}
-                    />
-                  </div>
-                  <div className="space-y-1.5">
-                    <Label className="text-xs flex items-center gap-1">
-                      <Wallet className="size-3" /> Cuentas
-                    </Label>
-                    <Input
-                      type="number" min="0" placeholder="∞"
-                      value={limits.max_accounts}
-                      onChange={(e) => setLimits({ ...limits, max_accounts: e.target.value })}
-                    />
-                  </div>
-                  <div className="space-y-1.5">
-                    <Label className="text-xs flex items-center gap-1">
-                      <Boxes className="size-3" /> Suministros
-                    </Label>
-                    <Input
-                      type="number" min="0" placeholder="∞"
-                      value={limits.max_supplies}
-                      onChange={(e) => setLimits({ ...limits, max_supplies: e.target.value })}
-                    />
-                  </div>
-                  <div className="space-y-1.5">
-                    <Label className="text-xs flex items-center gap-1">
-                      <HardDrive className="size-3" /> Almac. (MB)
-                    </Label>
-                    <Input
-                      type="number" min="0" placeholder="∞"
-                      value={limits.max_storage_mb}
-                      onChange={(e) => setLimits({ ...limits, max_storage_mb: e.target.value })}
-                    />
-                  </div>
-                </div>
-              )}
-            </CardContent>
-          </Card>
-          </div>}
-
-          {/* ── Opciones ── */}
-          {section === "options" && <Card className="min-h-0 flex-1 gap-0 overflow-hidden py-0">
-            <CardHeader className="flex shrink-0 flex-wrap items-start justify-between gap-2 px-4 py-3 sm:px-6 sm:py-4">
-              <div>
-                <CardTitle className="text-lg">Opciones del plan</CardTitle>
-                <p className="mt-1.5 text-sm text-muted-foreground">Elige qué funciones incluye {plan.name}.</p>
-              </div>
-              {!featuresLoading && !featuresError && features.length > 0 && (
-                <Badge variant="outline" className="h-7 gap-2 px-3 tabular-nums">
-                  <span aria-hidden="true" className="size-2 rounded-full bg-primary" />
-                  {enabledCount} de {features.length} activas
-                </Badge>
-              )}
-            </CardHeader>
-            <CardContent className="min-h-0 flex-1 overflow-hidden border-t p-0">
-              {featuresLoading ? (
-                <div className="space-y-3 p-5">
-                  {[1, 2, 3].map((i) => <Skeleton key={i} className="h-14 rounded-lg" />)}
-                </div>
-              ) : featuresError ? (
-                <div className="space-y-3 p-6 text-sm" role="alert">
-                  <p>No se pudieron cargar las opciones del plan.</p>
-                  <Button variant="outline" size="sm" onClick={() => void mutateFeatures()}>Reintentar</Button>
-                </div>
-              ) : !features.length ? (
-                <p className="p-6 text-sm text-muted-foreground">El catálogo de opciones está vacío.</p>
-              ) : (
-                <div className="grid h-full min-h-0 min-w-0 grid-rows-[minmax(0,1fr)] lg:grid-cols-[14rem_minmax(0,1fr)]">
-                  <nav aria-label="Categorías de opciones" className="hidden min-h-0 overflow-y-auto overscroll-contain border-r bg-muted/25 p-3 lg:block">
-                    <div className="space-y-1">
-                      {["all", ...categories].map((key) => (
-                        <Button key={key} type="button" size="sm" variant={category === key ? "secondary" : "ghost"}
-                          aria-pressed={category === key} onClick={() => setCategory(key)}
-                          className="w-full justify-start gap-2.5 px-2.5">
-                          {key === "all" ? <LayoutGrid aria-hidden="true" /> : CATEGORY_ICONS[key]}
-                          <span className="truncate">{key === "all" ? "Todas las categorías" : CATEGORY_LABELS[key] ?? key}</span>
-                          <span className="ml-auto text-xs tabular-nums text-muted-foreground">
-                            {key === "all" ? enabledCount : byCategory[key].filter(isEnabled).length}
-                          </span>
-                        </Button>
-                      ))}
+                  {!featuresLoading && !featuresError && features.length > 0 && (
+                    <Badge variant="outline" className="h-7 gap-2 px-3 tabular-nums">
+                      <span aria-hidden="true" className="size-2 rounded-full bg-primary" />
+                      {enabledCount} de {features.length} activas
+                    </Badge>
+                  )}
+                </CardHeader>
+                <CardContent className="min-h-0 flex-1 overflow-hidden border-t p-0">
+                  {featuresLoading ? (
+                    <div className="space-y-3 p-5">
+                      {[1, 2, 3].map((i) => <Skeleton key={i} className="h-14 rounded-lg" />)}
                     </div>
-                  </nav>
-
-                  <div className="min-h-0 min-w-0 space-y-5 overflow-y-auto overscroll-contain p-4 sm:p-5"
-                    role="region" aria-label="Opciones del plan" tabIndex={0}>
-                    <div className="flex flex-wrap items-center gap-2.5">
-                      <div className="relative min-w-44 flex-1">
-                        <Search aria-hidden="true" className="pointer-events-none absolute left-3 top-1/2 size-4 -translate-y-1/2 text-muted-foreground" />
-                        <Input type="search" aria-label="Buscar opciones" placeholder="Buscar opciones…"
-                          value={search} onChange={(event) => setSearch(event.target.value)} className="pl-9" />
-                      </div>
-                      <div role="group" aria-label="Estado de las opciones" className="flex gap-0.5 rounded-lg border bg-muted/35 p-0.5">
-                        {STATUS_FILTERS.map(({ value, label }) => (
-                          <Button key={value} type="button" size="sm" variant={statusFilter === value ? "secondary" : "ghost"}
-                            className="h-7 px-2.5" aria-pressed={statusFilter === value} onClick={() => setStatusFilter(value)}>
-                            {label}
-                          </Button>
-                        ))}
-                      </div>
-                      <div className="w-full lg:hidden">
-                        <Select value={category} onValueChange={setCategory}>
-                          <SelectTrigger className="w-full" aria-label="Categoría de opciones"><SelectValue /></SelectTrigger>
-                          <SelectContent>
-                            <SelectItem value="all">Todas las categorías</SelectItem>
-                            {categories.map((key) => <SelectItem key={key} value={key}>{CATEGORY_LABELS[key] ?? key}</SelectItem>)}
-                          </SelectContent>
-                        </Select>
-                      </div>
+                  ) : featuresError ? (
+                    <div className="space-y-3 p-6 text-sm" role="alert">
+                      <p>No se pudieron cargar las opciones del plan.</p>
+                      <Button variant="outline" size="sm" onClick={() => void mutateFeatures()}>Reintentar</Button>
                     </div>
-
-                    {visibleGroups.length ? visibleGroups.map(({ key, rows }) => (
-                      <section key={key} aria-labelledby={`options-${key}`} className="overflow-hidden rounded-lg border">
-                        <div className="flex items-center gap-2.5 border-b bg-muted/35 px-3.5 py-2.5">
-                          <span className="text-muted-foreground">{CATEGORY_ICONS[key]}</span>
-                          <h2 id={`options-${key}`} className="text-sm font-semibold">{CATEGORY_LABELS[key] ?? key}</h2>
-                          <span className="ml-auto text-xs tabular-nums text-muted-foreground">
-                            {byCategory[key].filter(isEnabled).length} de {byCategory[key].length} activas
-                          </span>
-                        </div>
-                        <div className="divide-y">
-                          {rows.map((feature) => (
-                            <div key={feature.id} className="flex min-h-14 items-center justify-between gap-3 px-3.5 py-2.5">
-                              <label htmlFor={`plan-feature-${feature.id}`} className={cn("min-w-0", !savingFeatures && "cursor-pointer")}>
-                                <span className="block text-sm font-medium leading-snug">{feature.feature_name}</span>
-                                {PLAN_FEATURE_DESCRIPTIONS[feature.feature_key] && (
-                                  <span className="mt-0.5 block text-xs text-muted-foreground">{PLAN_FEATURE_DESCRIPTIONS[feature.feature_key]}</span>
-                                )}
-                              </label>
-                              <Switch id={`plan-feature-${feature.id}`} checked={isEnabled(feature)} disabled={savingFeatures}
-                                onCheckedChange={(enabled) => setToggles((prev) => ({ ...prev, [feature.id]: enabled }))} />
-                            </div>
+                  ) : !features.length ? (
+                    <p className="p-6 text-sm text-muted-foreground">El catálogo de opciones está vacío.</p>
+                  ) : (
+                    <div className="grid h-full min-h-0 min-w-0 grid-rows-[minmax(0,1fr)] @min-[67rem]:grid-cols-[12rem_minmax(0,1fr)]">
+                      <nav aria-label="Categorías de opciones" className="hidden min-h-0 overflow-y-auto overscroll-contain border-r bg-muted/25 p-3 @min-[67rem]:block">
+                        <div className="space-y-1">
+                          {["all", ...categories].map((key) => (
+                            <Button key={key} type="button" size="sm" variant={category === key ? "secondary" : "ghost"}
+                              aria-pressed={category === key} onClick={() => setCategory(key)}
+                              className="w-full justify-start gap-2.5 px-2.5">
+                              {key === "all" ? <LayoutGrid aria-hidden="true" /> : CATEGORY_ICONS[key]}
+                              <span className="truncate">{key === "all" ? "Todas" : CATEGORY_LABELS[key] ?? key}</span>
+                              <span className="ml-auto text-xs tabular-nums text-muted-foreground">
+                                {key === "all" ? enabledCount : byCategory[key].filter(isEnabled).length}
+                              </span>
+                            </Button>
                           ))}
                         </div>
-                      </section>
-                    )) : (
-                      <div className="rounded-lg border border-dashed p-8 text-center">
-                        <p className="text-sm font-medium">No hay opciones con esos filtros.</p>
-                        <Button type="button" variant="ghost" size="sm" className="mt-2" onClick={resetFilters}>
-                          <X aria-hidden="true" /> Limpiar filtros
-                        </Button>
-                      </div>
-                    )}
-                  </div>
-                </div>
-              )}
-            </CardContent>
-          </Card>}
+                      </nav>
 
-          {section === "options" && !featuresLoading && !featuresError && features.length > 0 && (
-            <footer className="flex shrink-0 flex-wrap items-center justify-between gap-x-3 gap-y-2 rounded-lg border bg-card px-4 py-2.5 sm:px-6">
-              <span aria-live="polite" className="text-sm text-muted-foreground">
-                {changedFeatures.length === 1 ? "1 cambio sin guardar" : changedFeatures.length ? `${changedFeatures.length} cambios sin guardar` : "Sin cambios pendientes"}
-              </span>
-              <div className="ml-auto flex flex-wrap items-center justify-end gap-2">
-                {changedFeatures.length > 0 && (
-                  <Button type="button" variant="ghost" size="sm" disabled={savingFeatures}
-                    onClick={() => setToggles(Object.fromEntries(features.map((feature) => [feature.id, feature.is_enabled])))}>
-                    Descartar
-                  </Button>
-                )}
-                <Button onClick={handleSaveFeatures} disabled={!changedFeatures.length || savingFeatures} size="sm">
-                  {savingFeatures && <Loader2 className="size-4 animate-spin" />}
-                  Guardar opciones
+                      <div className="min-h-0 min-w-0 space-y-5 overflow-y-auto overscroll-contain p-4 sm:p-5"
+                        role="region" aria-label="Opciones del plan" tabIndex={0}>
+                        <div className="flex flex-wrap items-center gap-2.5">
+                          <div className="relative min-w-44 flex-1">
+                            <Search aria-hidden="true" className="pointer-events-none absolute left-3 top-1/2 size-4 -translate-y-1/2 text-muted-foreground" />
+                            <Input type="search" aria-label="Buscar opciones" placeholder="Buscar opciones…"
+                              value={search} onChange={(event) => setSearch(event.target.value)} className="pl-9" />
+                          </div>
+                          <div role="group" aria-label="Estado de las opciones" className="flex gap-0.5 rounded-lg border bg-muted/35 p-0.5">
+                            {STATUS_FILTERS.map(({ value, label }) => (
+                              <Button key={value} type="button" size="sm" variant={statusFilter === value ? "secondary" : "ghost"}
+                                className="h-7 px-2.5" aria-pressed={statusFilter === value} onClick={() => setStatusFilter(value)}>
+                                {label}
+                              </Button>
+                            ))}
+                          </div>
+                          <div className="w-full @min-[67rem]:hidden">
+                            <Select value={category} onValueChange={setCategory}>
+                              <SelectTrigger className="w-full" aria-label="Categoría de opciones"><SelectValue /></SelectTrigger>
+                              <SelectContent>
+                                <SelectItem value="all">Todas las categorías</SelectItem>
+                                {categories.map((key) => <SelectItem key={key} value={key}>{CATEGORY_LABELS[key] ?? key}</SelectItem>)}
+                              </SelectContent>
+                            </Select>
+                          </div>
+                        </div>
+
+                        {visibleGroups.length ? visibleGroups.map(({ key, rows }) => (
+                          <section key={key} aria-labelledby={`options-${key}`} className="overflow-hidden rounded-lg border">
+                            <div className="flex items-center gap-2.5 border-b bg-muted/35 px-3.5 py-2.5">
+                              <span className="text-muted-foreground">{CATEGORY_ICONS[key]}</span>
+                              <h2 id={`options-${key}`} className="text-sm font-semibold">{CATEGORY_LABELS[key] ?? key}</h2>
+                              <span className="ml-auto text-xs tabular-nums text-muted-foreground">
+                                {byCategory[key].filter(isEnabled).length} de {byCategory[key].length} activas
+                              </span>
+                            </div>
+                            <div className="divide-y">
+                              {rows.map((feature) => (
+                                <div key={feature.id} className="flex min-h-14 items-center justify-between gap-3 px-3.5 py-2.5">
+                                  <label htmlFor={`plan-feature-${feature.id}`} className={cn("min-w-0", !savingFeatures && "cursor-pointer")}>
+                                    <span className="block text-sm font-medium leading-snug">{feature.feature_name}</span>
+                                    {PLAN_FEATURE_DESCRIPTIONS[feature.feature_key] && (
+                                      <span className="mt-0.5 block text-xs text-muted-foreground">{PLAN_FEATURE_DESCRIPTIONS[feature.feature_key]}</span>
+                                    )}
+                                  </label>
+                                  <Switch id={`plan-feature-${feature.id}`} checked={isEnabled(feature)} disabled={savingFeatures}
+                                    onCheckedChange={(enabled) => setToggles((prev) => ({ ...prev, [feature.id]: enabled }))} />
+                                </div>
+                              ))}
+                            </div>
+                          </section>
+                        )) : (
+                          <div className="rounded-lg border border-dashed p-8 text-center">
+                            <p className="text-sm font-medium">No hay opciones con esos filtros.</p>
+                            <Button type="button" variant="ghost" size="sm" className="mt-2" onClick={resetFilters}>
+                              <X aria-hidden="true" /> Limpiar filtros
+                            </Button>
+                          </div>
+                        )}
+                      </div>
+                    </div>
+                  )}
+                </CardContent>
+              </Card>
+
+              {!featuresLoading && !featuresError && features.length > 0 && (
+                <footer className="flex shrink-0 flex-wrap items-center justify-between gap-x-3 gap-y-2 rounded-lg border bg-card px-4 py-2.5 sm:px-6">
+                  <span aria-live="polite" className="text-sm text-muted-foreground">
+                    {changedFeatures.length === 1 ? "1 cambio sin guardar" : changedFeatures.length ? `${changedFeatures.length} cambios sin guardar` : "Sin cambios pendientes"}
+                  </span>
+                  <div className="ml-auto flex flex-wrap items-center justify-end gap-2">
+                    {changedFeatures.length > 0 && (
+                      <Button type="button" variant="ghost" size="sm" disabled={savingFeatures}
+                        onClick={() => setToggles(Object.fromEntries(features.map((feature) => [feature.id, feature.is_enabled])))}>
+                        Descartar
+                      </Button>
+                    )}
+                    <Button onClick={handleSaveFeatures} disabled={!changedFeatures.length || savingFeatures} size="sm">
+                      {savingFeatures && <Loader2 className="size-4 animate-spin" />}
+                      Guardar opciones
+                    </Button>
+                  </div>
+                </footer>
+              )}
+            </div>
+
+            {/* ── Límites ── */}
+            <div className={cn("min-h-0 min-w-0 flex-col gap-3 @min-[56rem]:flex", section === "limits" ? "flex" : "hidden")}>
+              <Card className="min-h-0 flex-1 gap-0 overflow-hidden py-0">
+                <CardHeader className="shrink-0 gap-1.5 px-4 py-3 sm:px-6 sm:py-4">
+                  <CardTitle className="text-base">Límites de uso</CardTitle>
+                  <p className="text-xs text-muted-foreground">
+                    Dejar un campo vacío = sin límite. Los límites se validan al crear cada recurso.
+                  </p>
+                </CardHeader>
+                <CardContent className="min-h-0 flex-1 overflow-y-auto overscroll-contain border-t px-4 py-4 sm:px-6"
+                  tabIndex={0} role="region" aria-label="Límites de uso del plan">
+                  {limits && (
+                    <div className="grid gap-3 sm:grid-cols-2 @min-[56rem]:grid-cols-1">
+                      <div className="space-y-1.5">
+                        <Label className="text-xs flex items-center gap-1">
+                          <Package className="size-3" /> Productos
+                        </Label>
+                        <Input
+                          type="number" min="0" placeholder="∞"
+                          value={limits.max_products}
+                          onChange={(e) => setLimits({ ...limits, max_products: e.target.value })}
+                        />
+                      </div>
+                      <div className="space-y-1.5">
+                        <Label className="text-xs flex items-center gap-1">
+                          <ShoppingCart className="size-3" /> Ventas/mes
+                        </Label>
+                        <Input
+                          type="number" min="0" placeholder="∞"
+                          value={limits.max_sales_per_month}
+                          onChange={(e) => setLimits({ ...limits, max_sales_per_month: e.target.value })}
+                        />
+                      </div>
+                      <div className="space-y-1.5">
+                        <Label className="text-xs flex items-center gap-1">
+                          <ArrowLeftRight className="size-3" /> Transacciones/mes
+                        </Label>
+                        <Input
+                          type="number" min="0" placeholder="∞"
+                          value={limits.max_transactions_per_month}
+                          onChange={(e) => setLimits({ ...limits, max_transactions_per_month: e.target.value })}
+                        />
+                      </div>
+                      <div className="space-y-1.5">
+                        <Label className="text-xs flex items-center gap-1">
+                          <Wallet className="size-3" /> Cuentas
+                        </Label>
+                        <Input
+                          type="number" min="0" placeholder="∞"
+                          value={limits.max_accounts}
+                          onChange={(e) => setLimits({ ...limits, max_accounts: e.target.value })}
+                        />
+                      </div>
+                      <div className="space-y-1.5">
+                        <Label className="text-xs flex items-center gap-1">
+                          <Boxes className="size-3" /> Suministros
+                        </Label>
+                        <Input
+                          type="number" min="0" placeholder="∞"
+                          value={limits.max_supplies}
+                          onChange={(e) => setLimits({ ...limits, max_supplies: e.target.value })}
+                        />
+                      </div>
+                      <div className="space-y-1.5">
+                        <Label className="text-xs flex items-center gap-1">
+                          <HardDrive className="size-3" /> Almac. (MB)
+                        </Label>
+                        <Input
+                          type="number" min="0" placeholder="∞"
+                          value={limits.max_storage_mb}
+                          onChange={(e) => setLimits({ ...limits, max_storage_mb: e.target.value })}
+                        />
+                      </div>
+                    </div>
+                  )}
+                </CardContent>
+              </Card>
+              <footer className="flex shrink-0 flex-wrap items-center justify-between gap-2 rounded-lg border bg-card px-4 py-2.5">
+                <span aria-live="polite" className="text-sm text-muted-foreground">
+                  {limitsDirty ? "Sin guardar" : "Sin cambios"}
+                </span>
+                <Button className="ml-auto" size="sm" onClick={handleSaveLimits} disabled={!limitsDirty || savingLimits}>
+                  {savingLimits && <Loader2 className="size-4 animate-spin" />}
+                  Guardar límites
                 </Button>
-              </div>
-            </footer>
-          )}
-          {section === "limits" && (
-            <footer className="flex shrink-0 flex-wrap items-center justify-between gap-2 rounded-lg border bg-card px-4 py-2.5 sm:px-6">
-              <span aria-live="polite" className="text-sm text-muted-foreground">
-                {limitsDirty ? "Límites sin guardar" : "Sin cambios pendientes"}
-              </span>
-              <Button className="ml-auto" size="sm" onClick={handleSaveLimits} disabled={!limitsDirty || savingLimits}>
-                {savingLimits && <Loader2 className="size-4 animate-spin" />}
-                Guardar límites
-              </Button>
-            </footer>
-          )}
+              </footer>
+            </div>
+          </div>
         </>
       )}
     </div>
