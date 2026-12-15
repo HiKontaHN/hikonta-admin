@@ -21,6 +21,12 @@ import {
 } from "lucide-react";
 import { toast } from "sonner";
 
+const PLAN_FEATURE_DESCRIPTIONS: Partial<Record<string, string>> = {
+  "inventory.incoming": "Compras pendientes de llegada. Requiere Compras / lotes para administrarlas.",
+  "finances.receivables_payables": "Acceso al módulo de cuentas por cobrar y por pagar.",
+  "sales.partial_payments": "Permite ventas a crédito y registrar un abono al confirmar una venta.",
+};
+
 const CATEGORY_LABELS: Record<string, string> = {
   PRODUCTS:     "Productos",
   INVENTORY:    "Inventario",
@@ -301,9 +307,12 @@ export default function AdminPlanDetailPage() {
                         <div key={f.id} className="flex items-center justify-between gap-3 px-3 py-2.5">
                           <div className="min-w-0">
                             <p className="text-sm font-medium leading-tight">{f.feature_name}</p>
-                            <p className="text-xs text-muted-foreground font-mono">{f.feature_key}</p>
+                            <p className="text-xs text-muted-foreground">
+                              {PLAN_FEATURE_DESCRIPTIONS[f.feature_key] ?? f.feature_key}
+                            </p>
                           </div>
                           <Switch
+                            aria-label={f.feature_name}
                             checked={toggles[f.id] ?? false}
                             onCheckedChange={(v) =>
                               setToggles((prev) => ({ ...prev, [f.id]: v }))
