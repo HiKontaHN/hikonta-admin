@@ -27,6 +27,7 @@ import { toast } from "sonner";
 const PLAN_FEATURE_DESCRIPTIONS: Partial<Record<string, string>> = {
   "products.variants": "Permite crear, editar y eliminar variantes de productos.",
   "inventory.incoming": "Compras pendientes de llegada. Requiere Compras / lotes para administrarlas.",
+  "inventory.supplies": "Muestra Suministros en el menú y permite usarlos en ventas. El cupo se configura en Límites de uso.",
   "finances.receivables_payables": "Acceso al módulo de cuentas por cobrar y por pagar.",
   "sales.partial_payments": "Permite ventas a crédito y registrar un abono al confirmar una venta.",
   "events.manage": "Acceso al módulo para gestionar eventos y ferias.",
@@ -213,14 +214,14 @@ export default function AdminPlanDetailPage() {
   }
 
   return (
-    <div className="mx-auto max-w-6xl space-y-5 pb-8">
+    <div className="mx-auto flex h-full min-h-0 w-full max-w-6xl flex-col gap-3 overflow-hidden pb-3 sm:gap-4 lg:pb-0">
       {/* Header */}
-      <div className="flex items-center gap-3">
+      <div className="flex shrink-0 items-center gap-3">
         <Button variant="outline" size="icon" className="shrink-0" aria-label="Volver a planes" onClick={() => push("/plans")}>
           <ArrowLeft className="size-4" />
         </Button>
         <div className="flex-1 min-w-0">
-          <h1 className="text-2xl font-semibold tracking-tight">
+          <h1 className="truncate text-2xl font-semibold tracking-tight" title={plan?.name}>
             {plan ? plan.name : "Plan"}
           </h1>
           <p className="text-sm text-muted-foreground">
@@ -233,7 +234,7 @@ export default function AdminPlanDetailPage() {
       </div>
 
       {isLoading && !plan ? (
-        <div className="space-y-4">
+        <div className="min-h-0 flex-1 space-y-4 overflow-hidden">
           <Skeleton className="h-40 rounded-xl" />
           <Skeleton className="h-96 rounded-xl" />
         </div>
@@ -245,7 +246,7 @@ export default function AdminPlanDetailPage() {
         </Card>
       ) : (
         <>
-          <div className="flex w-fit gap-1 rounded-lg border bg-card p-1" role="group" aria-label="Configuración del plan">
+          <div className="flex w-fit max-w-full shrink-0 flex-wrap gap-1 rounded-lg border bg-card p-1" role="group" aria-label="Configuración del plan">
             <Button type="button" size="sm" variant={section === "options" ? "secondary" : "ghost"}
               aria-pressed={section === "options"} onClick={() => setSection("options")}>
               <Settings2 aria-hidden="true" /> Opciones
@@ -259,7 +260,8 @@ export default function AdminPlanDetailPage() {
           </div>
 
           {/* ── Límites ── */}
-          {section === "limits" && <Card className="max-w-4xl">
+          {section === "limits" && <div className="min-h-0 flex-1 overflow-y-auto overscroll-contain" tabIndex={0} role="region" aria-label="Límites de uso del plan">
+          <Card className="max-w-4xl">
             <CardHeader className="pb-3">
               <CardTitle className="text-base">Límites de uso</CardTitle>
               <p className="text-xs text-muted-foreground">
@@ -331,18 +333,13 @@ export default function AdminPlanDetailPage() {
                   </div>
                 </div>
               )}
-              <div className="flex justify-end">
-                <Button size="sm" onClick={handleSaveLimits} disabled={!limitsDirty || savingLimits}>
-                  {savingLimits && <Loader2 className="size-3.5 animate-spin mr-1.5" />}
-                  Guardar límites
-                </Button>
-              </div>
             </CardContent>
-          </Card>}
+          </Card>
+          </div>}
 
           {/* ── Opciones ── */}
-          {section === "options" && <Card className="gap-0 py-0">
-            <CardHeader className="flex flex-wrap items-start justify-between gap-3 px-4 py-5 sm:px-6">
+          {section === "options" && <Card className="min-h-0 flex-1 gap-0 overflow-hidden py-0">
+            <CardHeader className="flex shrink-0 flex-wrap items-start justify-between gap-2 px-4 py-3 sm:px-6 sm:py-4">
               <div>
                 <CardTitle className="text-lg">Opciones del plan</CardTitle>
                 <p className="mt-1.5 text-sm text-muted-foreground">Elige qué funciones incluye {plan.name}.</p>
@@ -354,7 +351,7 @@ export default function AdminPlanDetailPage() {
                 </Badge>
               )}
             </CardHeader>
-            <CardContent className="border-t p-0">
+            <CardContent className="min-h-0 flex-1 overflow-hidden border-t p-0">
               {featuresLoading ? (
                 <div className="space-y-3 p-5">
                   {[1, 2, 3].map((i) => <Skeleton key={i} className="h-14 rounded-lg" />)}
@@ -367,9 +364,9 @@ export default function AdminPlanDetailPage() {
               ) : !features.length ? (
                 <p className="p-6 text-sm text-muted-foreground">El catálogo de opciones está vacío.</p>
               ) : (
-                <div className="grid min-w-0 lg:grid-cols-[13rem_minmax(0,1fr)]">
-                  <nav aria-label="Categorías de opciones" className="hidden border-r bg-muted/25 p-3 lg:block">
-                    <div className="sticky top-3 space-y-1">
+                <div className="grid h-full min-h-0 min-w-0 grid-rows-[minmax(0,1fr)] lg:grid-cols-[14rem_minmax(0,1fr)]">
+                  <nav aria-label="Categorías de opciones" className="hidden min-h-0 overflow-y-auto overscroll-contain border-r bg-muted/25 p-3 lg:block">
+                    <div className="space-y-1">
                       {["all", ...categories].map((key) => (
                         <Button key={key} type="button" size="sm" variant={category === key ? "secondary" : "ghost"}
                           aria-pressed={category === key} onClick={() => setCategory(key)}
@@ -384,7 +381,8 @@ export default function AdminPlanDetailPage() {
                     </div>
                   </nav>
 
-                  <div className="min-w-0 space-y-5 p-4 sm:p-5">
+                  <div className="min-h-0 min-w-0 space-y-5 overflow-y-auto overscroll-contain p-4 sm:p-5"
+                    role="region" aria-label="Opciones del plan" tabIndex={0}>
                     <div className="flex flex-wrap items-center gap-2.5">
                       <div className="relative min-w-44 flex-1">
                         <Search aria-hidden="true" className="pointer-events-none absolute left-3 top-1/2 size-4 -translate-y-1/2 text-muted-foreground" />
@@ -446,26 +444,38 @@ export default function AdminPlanDetailPage() {
                 </div>
               )}
             </CardContent>
-            {!featuresLoading && !featuresError && features.length > 0 && (
-              <div className="sticky bottom-0 z-10 flex flex-wrap items-center justify-between gap-3 rounded-b-lg border-t bg-card px-4 py-3 sm:px-6">
-                <span aria-live="polite" className="text-sm text-muted-foreground">
-                  {changedFeatures.length === 1 ? "1 cambio sin guardar" : changedFeatures.length ? `${changedFeatures.length} cambios sin guardar` : "Sin cambios pendientes"}
-                </span>
-                <div className="flex items-center gap-2">
-                  {changedFeatures.length > 0 && (
-                    <Button type="button" variant="ghost" size="sm" disabled={savingFeatures}
-                      onClick={() => setToggles(Object.fromEntries(features.map((feature) => [feature.id, feature.is_enabled])))}>
-                      Descartar
-                    </Button>
-                  )}
-                  <Button onClick={handleSaveFeatures} disabled={!changedFeatures.length || savingFeatures} size="sm">
-                    {savingFeatures && <Loader2 className="size-4 animate-spin" />}
-                    Guardar opciones
-                  </Button>
-                </div>
-              </div>
-            )}
           </Card>}
+
+          {section === "options" && !featuresLoading && !featuresError && features.length > 0 && (
+            <footer className="flex shrink-0 flex-wrap items-center justify-between gap-x-3 gap-y-2 rounded-lg border bg-card px-4 py-2.5 sm:px-6">
+              <span aria-live="polite" className="text-sm text-muted-foreground">
+                {changedFeatures.length === 1 ? "1 cambio sin guardar" : changedFeatures.length ? `${changedFeatures.length} cambios sin guardar` : "Sin cambios pendientes"}
+              </span>
+              <div className="ml-auto flex flex-wrap items-center justify-end gap-2">
+                {changedFeatures.length > 0 && (
+                  <Button type="button" variant="ghost" size="sm" disabled={savingFeatures}
+                    onClick={() => setToggles(Object.fromEntries(features.map((feature) => [feature.id, feature.is_enabled])))}>
+                    Descartar
+                  </Button>
+                )}
+                <Button onClick={handleSaveFeatures} disabled={!changedFeatures.length || savingFeatures} size="sm">
+                  {savingFeatures && <Loader2 className="size-4 animate-spin" />}
+                  Guardar opciones
+                </Button>
+              </div>
+            </footer>
+          )}
+          {section === "limits" && (
+            <footer className="flex shrink-0 flex-wrap items-center justify-between gap-2 rounded-lg border bg-card px-4 py-2.5 sm:px-6">
+              <span aria-live="polite" className="text-sm text-muted-foreground">
+                {limitsDirty ? "Límites sin guardar" : "Sin cambios pendientes"}
+              </span>
+              <Button className="ml-auto" size="sm" onClick={handleSaveLimits} disabled={!limitsDirty || savingLimits}>
+                {savingLimits && <Loader2 className="size-4 animate-spin" />}
+                Guardar límites
+              </Button>
+            </footer>
+          )}
         </>
       )}
     </div>
