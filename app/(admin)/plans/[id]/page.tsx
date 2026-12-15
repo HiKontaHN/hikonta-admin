@@ -22,6 +22,7 @@ import {
 import { toast } from "sonner";
 
 const PLAN_FEATURE_DESCRIPTIONS: Partial<Record<string, string>> = {
+  "products.variants": "Permite crear, editar y eliminar variantes de productos.",
   "inventory.incoming": "Compras pendientes de llegada. Requiere Compras / lotes para administrarlas.",
   "finances.receivables_payables": "Acceso al módulo de cuentas por cobrar y por pagar.",
   "sales.partial_payments": "Permite ventas a crédito y registrar un abono al confirmar una venta.",
